@@ -1,7 +1,8 @@
 // Bot path for the AG-UI channel: runs botflows (no AI) and streams the results as AG-UI events.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { findFlowByTrigger, mainFlows, type Output, type RunResult } from "./engine.js";
-import { loadFlows, runBotResume, runBotStart } from "./eve-runner.js";
+import { loadFlows, runBotResume, runBotStart, type BotRun } from "./eve-runner.js";
+import { withSpan } from "./telemetry.js";
 import type { FlowState, Option } from "./schema.js";
 
 type AgUiEvent = { type: string } & Record<string, unknown>;
@@ -104,6 +105,16 @@ function* outputEvents(result: RunResult): Generator<AgUiEvent> {
   }
 }
 
+function traced(flowId: string, request: "start" | "resume", fn: () => Promise<BotRun>): Promise<BotRun> {
+  return withSpan(`bot.flow ${flowId}`, { "bot.flow.id": flowId, "bot.request": request }, async (span) => {
+    const run = await fn();
+    span.setAttribute("bot.status", run.result.waiting ? "paused" : "completed");
+    if (run.result.waiting) span.setAttribute("bot.step", run.result.waiting.step);
+    if (run.runId) span.setAttribute("bot.workflow_run_id", run.runId);
+    return run;
+  });
+}
+
 // ---------- main entry ----------
 
 export async function* runBotAgUi(opts: {
@@ -116,18 +127,18 @@ export async function* runBotAgUi(opts: {
   yield { type: "RUN_STARTED", threadId, runId };
 
   try {
-    let run: { runId?: string; result: RunResult } | null = null;
+    let run: BotRun | null = null;
 
     if (answer?.interactionId === MENU_ID) {
       // Picked a flow from the menu.
       const flowId = answer.optionId ?? "";
-      if (loadFlows()[flowId]) run = await runBotStart(flowId);
+      if (loadFlows()[flowId]) run = await traced(flowId, "start", () => runBotStart(flowId));
       else yield* menuEvents();
     } else if (answer?.interactionId) {
       // Answered a question: check the signed state, then continue the flow.
       const state = decodeState(answer.interactionId);
       if (state) {
-        run = await runBotResume(state, { optionId: answer.optionId, text: answer.text });
+        run = await traced(state.flow, "resume", () => runBotResume(state, { optionId: answer.optionId, text: answer.text }));
       } else {
         yield* textEvents("This question has expired. Please start again.");
         yield* menuEvents();
@@ -135,7 +146,7 @@ export async function* runBotAgUi(opts: {
     } else {
       // New message: start the matching flow, or show the menu.
       const flow = findFlowByTrigger(loadFlows(), message);
-      if (flow) run = await runBotStart(flow.id);
+      if (flow) run = await traced(flow.id, "start", () => runBotStart(flow.id));
       else yield* menuEvents();
     }
 

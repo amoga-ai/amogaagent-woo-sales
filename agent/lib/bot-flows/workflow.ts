@@ -3,6 +3,7 @@ import { FatalError } from "eve/workflow";
 import { startFlow, resumeFlow, type Answer, type Flows, type RunResult } from "./engine.js";
 import type { FlowState } from "./schema.js";
 import { actions } from "../actions/index.js";
+import { withSpan } from "./telemetry.js";
 
 export type SegmentInput =
   | { flows: Flows; start: { flowId: string; vars?: Record<string, unknown> } }
@@ -24,5 +25,5 @@ async function runActionStep(name: string, input: Record<string, unknown>): Prom
   "use step";
   const fn = actions[name];
   if (!fn) throw new FatalError(`Unknown action: ${name}`); // no retry for a typo
-  return fn(input);
+  return withSpan(`bot.action ${name}`, { "bot.action.name": name }, () => fn(input));
 }
