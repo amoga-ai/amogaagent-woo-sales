@@ -1,5 +1,1 @@
-{
-  "approvals": [
-    { "tool": "book_flight", "required": true, "ui": "Approval card (Approve / Deny)", "note": "The approval is the user's confirmation; no extra text confirmation." }
-  ]
-}
+{}

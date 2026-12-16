@@ -1,9 +1,7 @@
 {
   "channels": [
-    { "id": "eve", "file": "agent/channels/eve.ts", "use": "Eve web chat", "ui": "set by the chat" },
-    { "id": "ai-sdk", "file": "agent/channels/chat-test.ts", "route": "/chat-test", "use": "AI SDK chats (useChat)", "ui": "uiMode from the chat, else settings.json" },
-    { "id": "slack", "file": "agent/channels/slack.ts", "use": "Slack", "ui": "Slack cards" },
-    { "id": "agui", "file": "agent/channels/agui.ts", "route": "POST /agui", "use": "AG-UI clients (amogaaichatcore, any AG-UI app)", "ui": "forwardedProps.uiMode, else settings.json", "switch": "settings.json agui.enabled" },
-    { "id": "info", "file": "agent/channels/info.ts", "route": "GET /info", "use": "Public agent info: agent.json, welcome.json, default UI mode" }
+    { "id": "agui", "file": "agent/channels/agui.ts", "route": "POST /agui", "use": "AG-UI clients (amogaaichatcore); bot flows run here", "switch": "settings.json agui.enabled" },
+    { "id": "eve", "file": "agent/channels/eve.ts", "use": "Eve web chat (not used by the bot)" },
+    { "id": "info", "file": "agent/channels/info.ts", "route": "GET /info", "use": "Public agent info: agent.json, welcome.json" }
   ]
 }

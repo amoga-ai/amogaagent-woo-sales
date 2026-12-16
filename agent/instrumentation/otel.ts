@@ -3,7 +3,7 @@ import { otel } from "eve/instrumentation/otel";
 
 export default otel({
   resource: {
-    "service.name": process.env.OTEL_SERVICE_NAME ?? "eve-flight-agent",
+    "service.name": process.env.OTEL_SERVICE_NAME ?? "amogaagent-woo-sales",
     "service.namespace": "amogaevewebchat",
     "deployment.environment": process.env.DEPLOY_ENV ?? "development",
   },
