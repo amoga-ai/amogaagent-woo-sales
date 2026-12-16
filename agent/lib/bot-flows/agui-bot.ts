@@ -116,7 +116,7 @@ export async function* runBotAgUi(opts: {
   yield { type: "RUN_STARTED", threadId, runId };
 
   try {
-    let run: { runId: string; result: RunResult } | null = null;
+    let run: { runId?: string; result: RunResult } | null = null;
 
     if (answer?.interactionId === MENU_ID) {
       // Picked a flow from the menu.
