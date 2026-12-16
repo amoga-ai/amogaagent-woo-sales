@@ -19,6 +19,7 @@ export type Settings = {
   ui: { mode: "fixed" | "ai" };
   agui?: { enabled: boolean };
   agentType?: "ai" | "bot";
+  observability?: { enabled: boolean; spans: ("agent" | "bot")[] };
   approvals?: Record<string, string>;
   limits?: { maxTableRows?: number };
   language?: string;

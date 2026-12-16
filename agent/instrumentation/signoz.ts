@@ -1,7 +1,8 @@
-// agent/instrumentation/signoz.ts: Sends agent spans to SigNoz using the standard OTEL_EXPORTER_OTLP_* env vars (same as other apps); drops workflow runtime spans. Off when no endpoint is set.
+// agent/instrumentation/signoz.ts: Sends spans to SigNoz. On/off and which span groups come from settings.json "observability"; the endpoint comes from OTEL_EXPORTER_OTLP_* env vars. Off when either is missing.
 import { OTLPHttpProtoTraceExporter } from "@vercel/otel";
 import { disableInstrumentation } from "eve/instrumentation";
 import { otelIntegration } from "eve/instrumentation/otel";
+import { settings } from "../lib/agent-config.js";
 
 const endpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 
@@ -15,13 +16,19 @@ function parseHeaders(raw: string | undefined) {
   return headers;
 }
 
-// Agent span types to keep. Span names start with the type, for example "invoke_agent flight".
-const AGENT_SPANS = new Set(["invoke_agent", "agent.step", "agent.action", "chat", "execute_tool"]);
+// Span groups. A span name starts with its type, for example "invoke_agent flight" or "bot.flow daily-sales".
+const SPAN_GROUPS: Record<string, string[]> = {
+  agent: ["invoke_agent", "agent.step", "agent.action", "chat", "execute_tool"], // AI agents (Eve sessions)
+  bot: ["bot.flow", "bot.action"], // bot flows (agentType "bot")
+};
 
-export default endpoint
+const observability = settings.observability ?? { enabled: true, spans: ["agent"] };
+const keep = new Set(observability.spans.flatMap((group) => SPAN_GROUPS[group] ?? []));
+
+export default endpoint && observability.enabled
   ? otelIntegration({
       exportPolicy: {
-        span: ({ name }) => ({ emit: AGENT_SPANS.has(name.split(" ")[0]) }),
+        span: ({ name }) => ({ emit: keep.has(name.split(" ")[0]) }),
       },
       traceExporter: new OTLPHttpProtoTraceExporter({
         url: `${endpoint.replace(/\/$/, "")}/v1/traces`,

@@ -4,5 +4,6 @@
   "agui": { "enabled": true },
   "approvals": {},
   "limits": { "maxTableRows": 10 },
-  "language": "en"
+  "language": "en",
+  "observability": { "enabled": true, "spans": ["bot"] }
 }

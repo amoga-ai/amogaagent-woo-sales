@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-16
+- Bot flows: no-AI flows from `botflows/*.json` (ask, approval, action, card, message, branch, subflow), main flow + sub flows
+- Runner in `agent/lib/bot-flows`: runtime-neutral engine; questions run directly, actions run as Eve workflow steps (tracked, retried)
+- `/agui` serves bot flows when `settings.json` has `"agentType": "bot"`; state in a signed token (`BOT_STATE_SECRET`)
+- Demo flow: `botflows/leave-approval.json` + `policy-note.json`
+
 ## 0.3.0 - 2026-12-15
 - AG-UI channel (agent/channels/agui.ts): POST /agui streams AG-UI events (run, text, tool calls, results, approval_request, run finished).
 - Approvals over AG-UI: CUSTOM approval_request event (with toolCallId); resume with forwardedProps.answer.
