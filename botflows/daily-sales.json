@@ -1,0 +1,23 @@
+{
+  "id": "daily-sales",
+  "title": "Daily sales",
+  "trigger": ["Daily sales", "sales"],
+  "main": true,
+  "steps": [
+    { "id": "pick", "type": "ask", "prompt": "Which day?", "save": "day",
+      "options": [
+        { "id": "today", "label": "Today" },
+        { "id": "yesterday", "label": "Yesterday" },
+        { "id": "other", "label": "Other date" }
+      ] },
+    { "id": "check", "type": "branch", "when": [{ "var": "day", "equals": "other", "goto": "date" }], "else": "fetch" },
+    { "id": "date", "type": "ask", "prompt": "Which date? (YYYY-MM-DD)", "save": "day" },
+    { "id": "fetch", "type": "action", "action": "getDailySales", "input": { "day": "{{day}}" }, "save": "sales" },
+    { "id": "valid", "type": "branch", "when": [{ "var": "sales.ok", "equals": false, "goto": "bad" }], "else": "show" },
+    { "id": "bad", "type": "message", "text": "{{sales.message}}", "next": "date" },
+    { "id": "show", "type": "card", "card": "daily-sales", "data": "sales" },
+    { "id": "done", "type": "message",
+      "text": "{{sales.date}}: {{sales.summary.orders}} orders, revenue {{sales.currency}} {{sales.summary.revenue}}.",
+      "next": "end" }
+  ]
+}
