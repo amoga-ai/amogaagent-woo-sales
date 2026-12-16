@@ -1,8 +1,0 @@
-{
-  "id": "policy-note",
-  "title": "Policy note",
-  "steps": [
-    { "id": "check", "type": "branch", "when": [{ "var": "type", "equals": "Sick", "goto": "sick" }], "else": "end" },
-    { "id": "sick", "type": "message", "text": "Note: sick leave over 2 days needs a doctor's note." }
-  ]
-}

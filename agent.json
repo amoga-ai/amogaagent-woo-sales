@@ -1,9 +1,9 @@
 {
-  "name": "flight-booking",
-  "displayName": "Flight Booking",
+  "name": "woo-sales",
+  "displayName": "Woo Sales",
   "type": "eve",
-  "version": "0.3.0",
-  "description": "Searches flights, checks flight status, baggage and airport info, and books flights with user approval.",
+  "version": "0.1.0",
+  "description": "No-AI bot for WooCommerce sales: daily sales summary and top orders.",
   "boilerplate": "amogaagent",
   "framework": { "name": "eve", "version": "1.11" },
   "runModes": ["api", "native"],
