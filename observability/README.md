@@ -1,9 +1,3 @@
-﻿# observability
+# Observability
 
-Tracing settings. Code lives in agent/instrumentation (Eve needs it there).
-
-- Exporter: OpenTelemetry over HTTP to SigNoz (agent/instrumentation/signoz.ts)
-- Resource: service.name = eve-flight-agent, service.namespace = amogaevewebchat, deployment.environment = DEPLOY_ENV (agent/instrumentation/otel.ts)
-- Spans kept: invoke_agent, agent.step, agent.action, chat, execute_tool
-- Env: OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS
-
+Traces to SigNoz: service.name = amogaagent-woo-sales, namespace amogaevewebchat (agent/instrumentation/otel.ts).

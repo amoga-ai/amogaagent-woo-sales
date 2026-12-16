@@ -2,7 +2,7 @@
   "agentType": "bot",
   "ui": { "mode": "fixed" },
   "agui": { "enabled": true },
-  "approvals": { "book_flight": "required" },
-  "limits": { "maxTableRows": 5 },
+  "approvals": {},
+  "limits": { "maxTableRows": 10 },
   "language": "en"
 }

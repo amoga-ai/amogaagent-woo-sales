@@ -1,6 +1,3 @@
-﻿# logs
+# Logs
 
-Log settings. Live logs go to SigNoz and Postgres.
-
-Current: traces sent to SigNoz (service eve-flight-agent, namespace amogaevewebchat). Code: agent/instrumentation.
-
+Traces go to SigNoz (service amogaagent-woo-sales). Code: agent/instrumentation.
