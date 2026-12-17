@@ -1,16 +1,12 @@
 import { defineChannel, POST } from "eve/channels";
-import { parseAnswers } from "eve/client";
 import { httpBasic, routeAuth } from "eve/channels/auth";
 import { settings } from "../lib/agent-config.js";
+import { runAiTurn, type AgUiEvent, type EveRouteCtx } from "../lib/agui/events.js";
 import { runBotAgUi } from "../lib/bot-flows/agui-bot.js";
 
 // AG-UI channel: POST /agui takes an AG-UI RunAgentInput and streams AG-UI events (SSE).
 // Approvals: sent as a CUSTOM "approval_request" event; the chat resumes with forwardedProps.answer.
 
-const AI_UI_CONTEXT = "UI mode: ai. Show results with the render_ui tool.";
-
-type EveEvent = { type: string; data?: any };
-type AgUiEvent = { type: string } & Record<string, unknown>;
 type RunAgentInput = {
   threadId?: string;
   runId?: string;
@@ -41,95 +37,6 @@ function lastUserText(messages: NonNullable<RunAgentInput["messages"]>) {
   return "";
 }
 
-// Maps each callId to its tool name from the session's recent events (needed after an approval).
-async function recentToolNames(session: { stream(options: { startIndex?: number; follow?: boolean }): AsyncIterable<EveEvent> }) {
-  const names = new Map<string, string>();
-  for await (const event of session.stream({ startIndex: -50, follow: false })) {
-    if (event.type === "call.requested") names.set(event.data?.callId, event.data?.capability?.name ?? "");
-  }
-  return names;
-}
-
-// Turns one delivery's Eve events into AG-UI events.
-async function* toAgUi(
-  events: AsyncIterable<EveEvent>,
-  threadId: string,
-  runId: string,
-  knownToolNames = new Map<string, string>(),
-): AsyncGenerator<AgUiEvent> {
-  yield { type: "RUN_STARTED", threadId, runId };
-  const partKinds = new Map<string, string>();
-  const openText = new Set<string>();
-  const toolNames = new Map(knownToolNames);
-  const startedCalls = new Set<string>();
-  const pendingCalls: string[] = [];
-  let status = "completed";
-
-  try {
-    for await (const event of events) {
-      const data = event.data ?? {};
-
-      if (event.type === "call.requested") {
-        const name = data.capability?.name ?? "";
-        toolNames.set(data.callId, name);
-        startedCalls.add(data.callId);
-        pendingCalls.push(data.callId);
-        yield { type: "TOOL_CALL_START", toolCallId: data.callId, toolCallName: name };
-        if (data.input !== undefined) yield { type: "TOOL_CALL_ARGS", toolCallId: data.callId, delta: JSON.stringify(data.input) };
-        yield { type: "TOOL_CALL_END", toolCallId: data.callId };
-      }
-
-      if (event.type === "content.delta") {
-        if (data.kind) partKinds.set(data.partId, data.kind);
-        if (partKinds.get(data.partId) !== "text") continue;
-        if (!openText.has(data.partId)) {
-          openText.add(data.partId);
-          yield { type: "TEXT_MESSAGE_START", messageId: data.partId, role: "assistant" };
-        }
-        yield { type: "TEXT_MESSAGE_CONTENT", messageId: data.partId, delta: data.delta };
-      }
-      if (event.type === "content.completed" && openText.has(data.partId)) {
-        openText.delete(data.partId);
-        yield { type: "TEXT_MESSAGE_END", messageId: data.partId };
-      }
-
-      if (event.type === "call.settled") {
-        const pendingIndex = pendingCalls.indexOf(data.callId);
-        if (pendingIndex !== -1) pendingCalls.splice(pendingIndex, 1);
-        if (!startedCalls.has(data.callId)) {
-          startedCalls.add(data.callId);
-          yield { type: "TOOL_CALL_START", toolCallId: data.callId, toolCallName: toolNames.get(data.callId) ?? "" };
-          yield { type: "TOOL_CALL_END", toolCallId: data.callId };
-        }
-        const content = data.outcome === "completed" ? data.output ?? null : { outcome: data.outcome };
-        yield { type: "TOOL_CALL_RESULT", messageId: `result-${data.callId}`, toolCallId: data.callId, role: "tool", content: JSON.stringify(content) };
-      }
-
-      if (event.type === "interaction.opened" && data.request?.options?.length) {
-        yield {
-          type: "CUSTOM",
-          name: "approval_request",
-          value: {
-            interactionId: data.interactionId,
-            toolCallId: data.callId ?? pendingCalls[pendingCalls.length - 1],
-            title: data.request.title ?? "",
-            prompt: data.request.prompt,
-            options: data.request.options.map((o: { id: string; label: string; style?: string }) => ({ id: o.id, label: o.label, style: o.style })),
-          },
-        };
-      }
-
-      if (event.type === "turn.paused") { status = "paused"; break; }
-      if (event.type === "turn.settled") break;
-    }
-    for (const id of openText) yield { type: "TEXT_MESSAGE_END", messageId: id };
-    yield { type: "RUN_FINISHED", threadId, runId, result: { status } };
-  } catch (error) {
-    console.error("agui failed:", error);
-    yield { type: "RUN_ERROR", message: "Agent error." };
-  }
-}
-
 // Writes AG-UI events as Server-Sent Events.
 function sse(events: AsyncIterable<AgUiEvent>) {
   const encoder = new TextEncoder();
@@ -147,7 +54,7 @@ function sse(events: AsyncIterable<AgUiEvent>) {
 
 export default defineChannel({
   routes: [
-    POST("/agui", async (request, { attachSession, from }) => {
+    POST("/agui", async (request, ctx) => {
       if (!settings.agui?.enabled) return Response.json({ error: "AG-UI is turned off for this agent" }, { status: 404 });
 
       const auth = await routeAuth(request, chatAuth());
@@ -157,33 +64,28 @@ export default defineChannel({
       const threadId = typeof input.threadId === "string" ? input.threadId.trim() : "";
       if (!threadId) return Response.json({ error: "threadId is required" }, { status: 400 });
       const runId = input.runId ?? crypto.randomUUID();
-      if (settings.agentType === "bot") {
-        return sse(runBotAgUi({
-          threadId,
-          runId,
-          message: lastUserText(input.messages ?? []),
-          answer: input.forwardedProps?.answer,
-        }));
-      }
-      const uiMode = readUiMode(input.forwardedProps?.uiMode);
-      const context = uiMode === "ai" ? [AI_UI_CONTEXT] : undefined;
-
-      // Resume after an approval.
       const answer = input.forwardedProps?.answer;
-      if (answer?.interactionId && answer.optionId) {
-        const delivery = await from(threadId).respond(
-          parseAnswers([{ interactionId: answer.interactionId, optionId: answer.optionId }]),
-          { auth, context },
-        );
-        const toolNames = await recentToolNames(attachSession(delivery.sessionId));
-        return sse(toAgUi(delivery.stream({ signal: request.signal }), threadId, runId, toolNames));
+
+      // Bot agents: run botflows (no AI model).
+      if (settings.agentType === "bot") {
+        return sse(runBotAgUi({ threadId, runId, message: lastUserText(input.messages ?? []), answer }));
+      }
+
+      const uiMode = readUiMode(input.forwardedProps?.uiMode);
+
+      // Resume after an answer: a button (optionId) or typed text.
+      if (answer?.interactionId && (answer.optionId || answer.text)) {
+        const events = await runAiTurn(ctx as unknown as EveRouteCtx, {
+          threadId, runId, uiMode, auth, signal: request.signal,
+          answer: { interactionId: answer.interactionId, optionId: answer.optionId, text: answer.text },
+        });
+        return sse(events);
       }
 
       // New user message.
       const message = lastUserText(input.messages ?? []);
       if (!message) return Response.json({ error: "a user message is required" }, { status: 400 });
-      const delivery = await from(threadId).send(message, { auth, context });
-      return sse(toAgUi(delivery.stream({ signal: request.signal }), threadId, runId));
+      return sse(await runAiTurn(ctx as unknown as EveRouteCtx, { threadId, runId, uiMode, auth, message, signal: request.signal }));
     }),
   ],
 });

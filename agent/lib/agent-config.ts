@@ -15,6 +15,14 @@ export type Models = {
   options?: { parallelToolCalls?: boolean };
 };
 
+export type ChannelUx = {
+  enabled: boolean;
+  ui?: "fixed" | "ai";
+  showToolStatus?: boolean;
+  showThinking?: boolean;
+  accent?: string;
+};
+
 export type Settings = {
   ui: { mode: "fixed" | "ai" };
   agui?: { enabled: boolean };
@@ -23,6 +31,7 @@ export type Settings = {
   approvals?: Record<string, string>;
   limits?: { maxTableRows?: number };
   language?: string;
+  channels?: Record<string, ChannelUx>;
 };
 
 export type AgentInfo = {
@@ -38,6 +47,18 @@ export type Welcome = {
   subtitle: string;
   starterPrompts: string[];
 };
+
+// UX settings for one channel, with defaults (off when not listed).
+export function channelUx(name: string): Required<ChannelUx> {
+  const c = settings.channels?.[name];
+  return {
+    enabled: c?.enabled ?? false,
+    ui: c?.ui ?? settings.ui.mode,
+    showToolStatus: c?.showToolStatus ?? true,
+    showThinking: c?.showThinking ?? true,
+    accent: c?.accent ?? "#7c3aed",
+  };
+}
 
 export const models = readRootJson<Models>("models.json");
 export const settings = readRootJson<Settings>("settings.json");

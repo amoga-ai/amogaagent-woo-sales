@@ -5,5 +5,10 @@
   "approvals": {},
   "limits": { "maxTableRows": 10 },
   "language": "en",
-  "observability": { "enabled": true, "spans": ["bot"] }
+  "observability": { "enabled": true, "spans": ["bot"] },
+  "channels": {
+    "web":      { "enabled": true, "ui": "fixed" },
+    "slack":    { "enabled": true, "ui": "fixed", "showToolStatus": false, "showThinking": true, "accent": "#7c3aed" },
+    "telegram": { "enabled": true, "ui": "fixed", "showToolStatus": false, "showThinking": true }
+  }
 }
