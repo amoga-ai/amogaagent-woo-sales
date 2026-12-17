@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+- agentcore is now a pure template. The flight agent moved to amogaagent-flight.
+- Chat channel cards come from agent/lib/agent-cards.ts (empty hooks each agent fills in).
+- Removed the old Slack channel (slack.ts) and the AI SDK test channel (chat-test.ts).
+
 ## 0.4.0 - 2026-12-16
 - Bot flows: no-AI flows from `botflows/*.json` (ask, approval, action, card, message, branch, subflow), main flow + sub flows
 - Runner in `agent/lib/bot-flows`: runtime-neutral engine; questions run directly, actions run as Eve workflow steps (tracked, retried)

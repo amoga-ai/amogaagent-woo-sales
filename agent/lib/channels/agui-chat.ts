@@ -5,7 +5,7 @@ import type { CardElement, Chat, Thread } from "chat";
 import { channelUx, settings } from "../agent-config.js";
 import { runAiTurn, type AgUiEvent, type EveRouteCtx } from "../agui/events.js";
 import { runBotAgUi } from "../bot-flows/agui-bot.js";
-import { approvalCard, flightActions, flightCard } from "../cards.js";
+import { approvalDetails, toolActions, toolCard } from "../agent-cards.js";
 import {
   ACTION_ANSWER, ACTION_SEND, answeredCard, footer, genericCard, questionCard, sendButtons, toolBox, type QuestionOption,
 } from "../ui/chat-templates.js";
@@ -76,7 +76,7 @@ export function createAguiChat(opts: {
   async function ask(thread: AnyThread, value: any, tools: Map<string, ToolEntry>) {
     const key = crypto.randomUUID().slice(0, 8);
     const tool = value.toolCallId ? tools.get(value.toolCallId) : undefined;
-    const details = tool ? approvalCard(tool.name, parse(tool.args)) : null;
+    const details = tool ? approvalDetails(tool.name, parse(tool.args)) : null;
     const prompt = String(value.prompt || "Please choose");
     const options: QuestionOption[] = value.options ?? [];
     const textAnswer = value.input === "text" || options.length === 0;
@@ -162,9 +162,9 @@ export function createAguiChat(opts: {
           toolBoxes.delete(e.toolCallId);
           if (failed || tool.name === "render_ui" || tool.name.startsWith("eve_")) break; // fixed mode: AI layouts are not drawn
           // Agent card by tool name; bots fall back to the generic card.
-          const card = flightCard(tool.name, output) ?? (isBot ? genericCard(tool.name, output, settings.limits?.maxTableRows ?? 10) : null);
+          const card = toolCard(tool.name, output) ?? (isBot ? genericCard(tool.name, output, settings.limits?.maxTableRows ?? 10) : null);
           if (card) {
-            const actions = flightActions(tool.name, output);
+            const actions = toolActions(tool.name, output);
             if (actions.length) card.children.push(sendButtons(actions));
             last = { sent: await opts.postCard(thread, card, COLOR.accent), card };
           }
